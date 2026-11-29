@@ -7,6 +7,8 @@ A long `npm install`, `git clone`, `pip install` or model download started with 
 - **Is it moving?** — current output rate, plus a 60-second sparkline.
 - **Is it hung?** — how long since the last sign of life, and a "no output" badge once that exceeds a threshold.
 
+On top of that it can raise **alerts** (stalled / too slow / estimate too long), tell the AI about them on its next step, and optionally stop the job. Thresholds are editable in **Settings → Job watch**. See [Alerts and thresholds](#alerts-and-thresholds).
+
 ## How the rate is measured
 
 DSH already exposes each job's cumulative output byte count. The plugin samples it once per second and takes the difference:
@@ -39,6 +41,79 @@ Installing from a local checkout instead of the registry: the Host resolves `@de
 cd dsh-job-watch && npm install
 ```
 
+## Alerts and thresholds
+
+Three rules run once per sample. **Each rule must be satisfied continuously**; a
+single sample never fires one. That is deliberate: a two-second network dip or a
+command that pauses to think looks exactly like a hang if you sample once.
+
+| Rule | Fires when | Default threshold |
+|---|---|---|
+| `stalled` | running, and no new bytes / progress change for the whole window | 10 min (`stallAutoKillMs = 600000`) |
+| `lowRate` | average output rate stayed below the floor for the whole window | 8 KiB/s (`minRateBps = 8192`) for 3 min (`lowRateMs = 180000`) |
+| `slowEta` | progress fraction is parseable **and** the estimated remaining time exceeded the ceiling for the whole window | 30 min (`maxEtaMs = 1800000`) |
+
+`slowEta` parses the job's progress label: `12/900`, `45%`, `3/8 pages`,
+`3 of 8`, `1.2 GB / 4 GB`. The estimate is
+`elapsed × (1 − fraction) / fraction`, i.e. the observed progress rate, not the
+output-byte rate — a silent download moves no output bytes, so a byte-based
+estimate would be infinite for exactly the jobs this rule exists for.
+
+Each rule fires **at most once per job**; the job's state is dropped when it
+finishes or ages out of the job list.
+
+Because `lowRate` is measured on **output** bytes, a transfer that prints nothing
+but keeps advancing its progress label can satisfy it too. If that is your usual
+workload, set `minRateBps` to `0` (the rule is then disabled) and rely on
+`stalled` + `slowEta`.
+
+### Defaults
+
+| Setting | Default | Range | Meaning |
+|---|---|---|---|
+| `stallAutoKillMs` | `600000` (10 min) | 30 s – 24 h | silence before the stalled rule fires |
+| `minRateBps` | `8192` (8 KiB/s) | 0 – 1 GiB/s | output-rate floor; `0` disables the rule |
+| `lowRateMs` | `180000` (3 min) | 10 s – 1 h | sustain window for lowRate **and** slowEta |
+| `maxEtaMs` | `1800000` (30 min) | 1 min – 7 d | estimated remaining time ceiling |
+| `autoKillEnabled` | `false` | — | stop the job when a rule fires |
+| `notifyEnabled` | `true` | — | tell the AI on its next step |
+
+**Auto-stop is off by default.** The rate is *output* bytes, not *downloaded*
+bytes (see above): a healthy `curl -s -o file` prints nothing and legitimately
+looks identical to a dead transfer. Guessing wrong destroys work that was
+almost done, so the default is "tell the AI, let it decide". Turn it on when
+your jobs do report progress/output and a wrong stop is cheap.
+
+**Notifying the AI is on by default.** It costs nothing when no rule fires, one
+short message when one does, and it lets the agent decide whether to retry,
+switch mirrors, or report the failure — instead of the user noticing an hour
+later.
+
+### Where the thresholds live
+
+`~/.dsh/job-watch/settings.json`, written atomically (temporary file + rename)
+so a crash cannot leave a half-written file. A missing, unreadable or corrupt
+file falls back to the defaults. Out-of-range or malformed values are clamped to
+the range above, and the panel shows the normalized values back, so you always
+see what was actually stored. The same thresholds are shown at the top of the
+Jobs tab, and recent alerts appear there (highlighted) as they fire.
+
+### How the AI is told
+
+The host registers an `agent/pre-step` hook: on the next step of a session, every
+alert not yet delivered to that session is appended as one compact user message
+(job id, label, rule, the numbers, whether it was stopped, suggested action),
+in the active Host language (Chinese or English).
+
+- delivered **once per alert per session**;
+- no pending alerts → the message list is returned untouched (no allocation, no
+  behaviour change);
+- the hook is wrapped in `try/catch` and falls back to the untouched decision, so
+  a notification can never break a turn;
+- if a profile has no `agent/pre-step` event (or the Host half never loads), the
+  Jobs tab still shows the alerts — only the in-band notification is missing.
+  This is the documented degradation.
+
 ## Config
 
 The bundle patch row `job-watch` accepts:
@@ -46,8 +121,9 @@ The bundle patch row `job-watch` accepts:
 | Field | Default | Range | Meaning |
 |---|---|---|---|
 | `pollMs` | `1000` | 250–10000 | sampling interval |
-| `stallMs` | `30000` | 3000–600000 | silence before "no output" |
+| `stallMs` | `30000` | 3000–600000 | silence before the "no output" **badge** (the alert threshold is `stallAutoKillMs`) |
 | `historySeconds` | `120` | 30–600 | per-second samples retained per job |
+| `settingsPath` | `~/.dsh/job-watch/settings.json` | — | override for the alert-thresholds file |
 
 ```yaml
 - insert:
@@ -60,8 +136,9 @@ The bundle patch row `job-watch` accepts:
 
 ## Behaviour notes
 
-- Finished jobs stay visible for two minutes, then drop off.
-- **Stop** calls the job registry's kill path, so the owning agent still receives the normal completion notice.
+- Finished jobs stay visible for two minutes, then drop off; their alert state is dropped with them.
+- **Stop** calls the job registry's kill path, so the owning agent still receives the normal completion notice. Auto-stop uses the same path, replayed with the caller that owns the job, and the reason names the rule that fired.
+- Set `autoKillEnabled` from **Settings → Job watch**; the change applies on the next sample, without a restart.
 - The sampler is a single in-memory `setInterval` that reads a registry listing; it does not read job output.
 - If the profile has no `jobs` service, the tab says so instead of failing to load.
 

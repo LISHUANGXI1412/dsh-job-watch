@@ -41,6 +41,54 @@ window.__ModuleLoader__.load({
       jobs: 'jobs',
       peak: 'peak',
       spill: 'spilled to',
+      // Alerts + thresholds
+      settingsLabel: 'Job watch',
+      thresholds: 'Alert thresholds',
+      thresholdStall: 'stall',
+      thresholdRate: 'low rate',
+      thresholdEta: 'slow ETA',
+      thresholdSustain: 'sustained for',
+      autoKillOn: 'auto-stop ON',
+      autoKillOff: 'auto-stop OFF',
+      notifyOn: 'notify AI ON',
+      notifyOff: 'notify AI OFF',
+      alertsTitle: 'Recent alerts',
+      alertsEmpty: 'No alerts yet.',
+      alertRuleStalled: 'stalled',
+      alertRuleLowRate: 'low rate',
+      alertRuleSlowEta: 'slow ETA',
+      alertIdle: 'no output for',
+      alertRate: 'average',
+      alertBelow: 'below',
+      alertEta: 'estimated',
+      alertAbove: 'above',
+      alertFraction: 'progress',
+      alertAutoKilled: 'stopped automatically',
+      alertNotKilled: 'not stopped, notice only',
+      alertAt: 'at',
+      // Settings section
+      settingsIntro: 'These thresholds decide when a background job counts as stalled, too slow, or too far from finishing. A rule only fires when its condition holds continuously, so a moment of network jitter cannot stop a healthy job.',
+      settingsDefaults: 'Defaults',
+      settingsRanges: 'Allowed range',
+      settingsFile: 'Saved to',
+      settingsSave: 'Save',
+      settingsSaving: 'Saving…',
+      settingsSaved: 'Saved',
+      settingsSaveFailed: 'Save failed',
+      settingsReset: 'Reset to defaults',
+      settingsClamped: 'Out-of-range values are clamped to the allowed range and the panel shows what was stored.',
+      settingsAutoKill: 'Auto-stop jobs when an alert fires',
+      settingsAutoKillHint: 'Off by default. Output bytes are not download bytes, so a silent but healthy transfer looks exactly like a dead one; a wrong auto-stop throws away work.',
+      settingsNotify: 'Tell the AI on its next step',
+      settingsNotifyHint: 'Injects one short message per alert into the next agent step. It is delivered once per session and never when no alert is pending.',
+      settingsStall: 'Stalled after (ms of silence)',
+      settingsStallHint: 'A running job that printed nothing and changed no progress label for this long counts as stalled.',
+      settingsMinRate: 'Minimum output rate (bytes/s)',
+      settingsMinRateHint: 'Average output rate below this value counts as too slow. 0 disables the rule.',
+      settingsLowRate: 'Sustain window (ms)',
+      settingsLowRateHint: 'How long the low rate, or the too-long estimate, must hold before a rule fires.',
+      settingsMaxEta: 'Maximum estimated remaining time (ms)',
+      settingsMaxEtaHint: 'Needs a parseable progress label such as 12/900, 45% or 3/8 pages.',
     }
 
     const ZH = {
@@ -77,6 +125,54 @@ window.__ModuleLoader__.load({
       jobs: '个任务',
       peak: '峰值',
       spill: '溢出到',
+      // 警报与阈值
+      settingsLabel: '任务监视',
+      thresholds: '警报阈值',
+      thresholdStall: '卡死',
+      thresholdRate: '低速',
+      thresholdEta: '预估过久',
+      thresholdSustain: '持续',
+      autoKillOn: '自动中止：开',
+      autoKillOff: '自动中止：关',
+      notifyOn: '告知 AI：开',
+      notifyOff: '告知 AI：关',
+      alertsTitle: '近期警报',
+      alertsEmpty: '暂时没有警报。',
+      alertRuleStalled: '卡死',
+      alertRuleLowRate: '低速',
+      alertRuleSlowEta: '预估过久',
+      alertIdle: '无输出',
+      alertRate: '平均速率',
+      alertBelow: '低于',
+      alertEta: '预估剩余',
+      alertAbove: '超过',
+      alertFraction: '进度',
+      alertAutoKilled: '已自动终止',
+      alertNotKilled: '仅告知，未终止',
+      alertAt: '于',
+      // 设置页
+      settingsIntro: '这些阈值决定后台任务什么时候算「卡死」「太慢」或「离完成还很远」。规则必须持续满足才触发，所以一时的网络抖动不会终止正常的任务。',
+      settingsDefaults: '默认值',
+      settingsRanges: '允许范围',
+      settingsFile: '保存位置',
+      settingsSave: '保存',
+      settingsSaving: '保存中…',
+      settingsSaved: '已保存',
+      settingsSaveFailed: '保存失败',
+      settingsReset: '恢复默认值',
+      settingsClamped: '超出范围的数值会被收进允许范围，面板显示的是实际存下来的值。',
+      settingsAutoKill: '警报触发时自动中止任务',
+      settingsAutoKillHint: '默认关闭。输出字节不等于下载字节：一个安静但正常的传输看起来和死掉的一模一样，误杀会白扔掉已经完成的工作。',
+      settingsNotify: '在下一步告知 AI',
+      settingsNotifyHint: '把每条警报作为一条短消息注入下一步的上下文。每个会话只投递一次，没有警报时不动任何消息。',
+      settingsStall: '静默多久算卡死（毫秒）',
+      settingsStallHint: '运行中的任务连续这么久没有新输出、进度标签也没变化，就算卡死。',
+      settingsMinRate: '最低输出速率（字节/秒）',
+      settingsMinRateHint: '平均输出速率低于这个值算太慢；填 0 表示关闭这条规则。',
+      settingsLowRate: '持续窗口（毫秒）',
+      settingsLowRateHint: '低速或预估过久要持续满足这么久才会触发。',
+      settingsMaxEta: '预估剩余时间的上限（毫秒）',
+      settingsMaxEtaHint: '需要能解析出比例的进度标签，例如 12/900、45%、3/8 pages。',
     }
 
     const CSS = [
@@ -115,6 +211,35 @@ window.__ModuleLoader__.load({
       '.jw_empty small { display: block; margin-top: 6px; opacity: .8; }',
       '.jw_err { padding: 10px 12px; border-radius: 8px; background: rgba(239,68,68,.12); color: #ef4444; font-size: 12.5px; }',
       '.jw_note { font-size: 11.5px; opacity: .55; line-height: 1.5; }',
+      '.jw_thresholds { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11.5px; opacity: .75; align-items: center; }',
+      '.jw_thresholds b { font-weight: 600; }',
+      '.jw_switch { display: inline-flex; align-items: center; gap: 4px; }',
+      '.jw_alerts { border: 1px solid rgba(249,115,22,.45); background: rgba(249,115,22,.08); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; }',
+      '.jw_alerts h3 { margin: 0; font-size: 12.5px; font-weight: 600; color: #f97316; }',
+      '.jw_alerts.empty { border-color: rgba(127,127,127,.25); background: transparent; }',
+      '.jw_alerts.empty h3 { color: inherit; opacity: .6; }',
+      '.jw_alert { font-size: 12px; line-height: 1.5; display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; }',
+      '.jw_alert .rule { font-size: 10.5px; padding: 0 6px; border-radius: 999px; border: 1px solid currentColor; opacity: .85; }',
+      '.jw_alert .rule.stalled { color: #f97316; }',
+      '.jw_alert .rule.lowRate { color: #eab308; }',
+      '.jw_alert .rule.slowEta { color: #a855f7; }',
+      '.jw_alert .job { font-weight: 500; }',
+      '.jw_alert .nums { opacity: .75; font-variant-numeric: tabular-nums; }',
+      '.jw_alert .killed { color: #ef4444; font-weight: 600; }',
+      '.jw_alert .kept { opacity: .55; }',
+      '.jw_settings { display: flex; flex-direction: column; gap: 14px; padding: 18px 22px 40px; max-width: 760px; box-sizing: border-box; color: inherit; }',
+      '.jw_settings h2 { margin: 0; font-size: 16px; font-weight: 600; }',
+      '.jw_settings p.intro { margin: 0; opacity: .7; font-size: 12px; line-height: 1.6; }',
+      '.jw_field { display: flex; flex-direction: column; gap: 3px; }',
+      '.jw_field label { font-size: 12.5px; font-weight: 500; }',
+      '.jw_field input[type="number"] { font: inherit; font-size: 12.5px; width: 200px; padding: 4px 8px; border-radius: 6px; border: 1px solid rgba(127,127,127,.35); background: transparent; color: inherit; }',
+      '.jw_field .hint { font-size: 11.5px; opacity: .6; line-height: 1.5; max-width: 620px; }',
+      '.jw_field .meta { font-size: 11px; opacity: .55; font-variant-numeric: tabular-nums; }',
+      '.jw_field.toggle { flex-direction: row; align-items: flex-start; gap: 8px; }',
+      '.jw_field.toggle input { margin-top: 3px; }',
+      '.jw_actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }',
+      '.jw_ok { color: #22c55e; font-size: 12px; }',
+      '.jw_bad { color: #ef4444; font-size: 12px; }',
     ].join('\n')
 
     function makeT(ctx) {
@@ -162,6 +287,12 @@ window.__ModuleLoader__.load({
         kill: function (jobId) {
           return call('kill', { jobId: jobId })
         },
+        getSettings: function () {
+          return call('getSettings', {})
+        },
+        setSettings: function (patch) {
+          return call('setSettings', { patch: patch })
+        },
       }
     }
 
@@ -194,6 +325,72 @@ window.__ModuleLoader__.load({
       const rest = seconds % 60
       if (minutes < 60) return rest > 0 ? minutes + 'm ' + rest + 's' : minutes + 'm'
       return Math.floor(minutes / 60) + 'h ' + (minutes % 60) + 'm'
+    }
+
+    function formatBytesRate(bytes) {
+      return formatBytes(bytes) + '/s'
+    }
+
+    function percent(fraction) {
+      const value = Math.max(0, Math.min(1, Number(fraction) || 0)) * 100
+      return (value >= 10 ? Math.round(value) : value.toFixed(1)) + '%'
+    }
+
+    function ruleLabel(t, rule) {
+      if (rule === 'lowRate') return t('alertRuleLowRate', 'low rate')
+      if (rule === 'slowEta') return t('alertRuleSlowEta', 'slow ETA')
+      return t('alertRuleStalled', 'stalled')
+    }
+
+    function alertDetail(t, alert) {
+      const evidence = alert.evidence || {}
+      if (alert.rule === 'lowRate') {
+        return t('alertRate') + ' ' + formatBytesRate(evidence.avgBps) + ' ' + t('alertBelow') + ' ' + formatBytesRate(evidence.thresholdBps) + ' · ' + formatIdle(evidence.windowMs)
+      }
+      if (alert.rule === 'slowEta') {
+        return t('alertEta') + ' ' + formatIdle(evidence.etaMs) + ' ' + t('alertAbove') + ' ' + formatIdle(evidence.thresholdMs) + ' · ' + t('alertFraction') + ' ' + percent(evidence.fraction)
+      }
+      return t('alertIdle') + ' ' + formatIdle(evidence.idleMs) + ' ≥ ' + formatIdle(evidence.thresholdMs)
+    }
+
+    function AlertFeed(props) {
+      const t = props.t
+      const alerts = Array.isArray(props.alerts) ? props.alerts : []
+      if (alerts.length === 0) {
+        return h('div', { className: 'jw_alerts empty' }, h('h3', null, t('alertsTitle', 'Recent alerts')), h('span', { className: 'jw_meta' }, t('alertsEmpty', 'No alerts yet.')))
+      }
+      return h(
+        'div',
+        { className: 'jw_alerts' },
+        h('h3', null, t('alertsTitle', 'Recent alerts') + ' (' + alerts.length + ')'),
+        alerts.map(function (alert) {
+          return h(
+            'div',
+            { key: alert.id, className: 'jw_alert' },
+            h('span', { className: 'rule ' + alert.rule }, ruleLabel(t, alert.rule)),
+            h('span', { className: 'job' }, alert.jobLabel || alert.jobId),
+            h('span', { className: 'nums' }, alertDetail(t, alert)),
+            h('span', { className: alert.autoKilled ? 'killed' : 'kept' }, alert.autoKilled ? t('alertAutoKilled', 'stopped automatically') : t('alertNotKilled', 'not stopped, notice only')),
+            h('span', { className: 'meta' }, t('alertAt', 'at') + ' ' + new Date(alert.at).toLocaleTimeString()),
+          )
+        }),
+      )
+    }
+
+    function Thresholds(props) {
+      const t = props.t
+      const settings = props.settings || {}
+      return h(
+        'div',
+        { className: 'jw_thresholds' },
+        h('span', null, t('thresholds', 'Alert thresholds') + ':'),
+        h('span', null, t('thresholdStall', 'stall') + ' ', h('b', null, formatIdle(settings.stallAutoKillMs))),
+        h('span', null, t('thresholdRate', 'low rate') + ' ', h('b', null, formatBytesRate(settings.minRateBps))),
+        h('span', null, t('thresholdSustain', 'sustained for') + ' ', h('b', null, formatIdle(settings.lowRateMs))),
+        h('span', null, t('thresholdEta', 'slow ETA') + ' ', h('b', null, formatIdle(settings.maxEtaMs))),
+        h('span', { className: 'jw_switch' }, settings.autoKillEnabled ? t('autoKillOn', 'auto-stop ON') : t('autoKillOff', 'auto-stop OFF')),
+        h('span', { className: 'jw_switch' }, settings.notifyEnabled ? t('notifyOn', 'notify AI ON') : t('notifyOff', 'notify AI OFF')),
+      )
     }
 
     function Spark(props) {
@@ -301,6 +498,8 @@ window.__ModuleLoader__.load({
               error.code === 'HOST_NOT_LOADED' ? t('hostPending') : t('error') + ': ' + error.message,
             )
           : null,
+        data ? h(Thresholds, { t: t, settings: data.settings || {} }) : null,
+        data ? h(AlertFeed, { t: t, alerts: data.alerts || [] }) : null,
         data && !data.available ? h('div', { className: 'jw_empty' }, t('unavailable'), data.reason ? h('small', null, data.reason) : null) : null,
         data && data.available && jobs.length === 0 ? h('div', { className: 'jw_empty' }, t('empty'), h('small', null, t('emptyHint'))) : null,
         data && jobs.length > 0
@@ -378,6 +577,153 @@ window.__ModuleLoader__.load({
       )
     }
 
+    // Settings → Job watch. Values are milliseconds/bytes per second exactly as
+    // the engine uses them; the host clamps whatever is saved and returns the
+    // stored value, which is what the form shows after a save.
+    const NUMERIC_FIELDS = [
+      { key: 'stallAutoKillMs', label: 'settingsStall', hint: 'settingsStallHint', step: 60000 },
+      { key: 'minRateBps', label: 'settingsMinRate', hint: 'settingsMinRateHint', step: 1024 },
+      { key: 'lowRateMs', label: 'settingsLowRate', hint: 'settingsLowRateHint', step: 30000 },
+      { key: 'maxEtaMs', label: 'settingsMaxEta', hint: 'settingsMaxEtaHint', step: 60000 },
+    ]
+
+    const TOGGLE_FIELDS = [
+      { key: 'autoKillEnabled', label: 'settingsAutoKill', hint: 'settingsAutoKillHint' },
+      { key: 'notifyEnabled', label: 'settingsNotify', hint: 'settingsNotifyHint' },
+    ]
+
+    function SettingsSection(props) {
+      const api = props.api
+      const t = props.t
+      const [state, setState] = React.useState(null)
+      const [draft, setDraft] = React.useState(null)
+      const [status, setStatus] = React.useState(null)
+
+      const load = React.useCallback(function () {
+        return api
+          .getSettings()
+          .then(function (value) {
+            setState(value)
+            setDraft(value.settings)
+            setStatus(null)
+          })
+          .catch(function (failure) {
+            setStatus({ kind: 'error', message: (failure && failure.message) || String(failure) })
+          })
+      }, [api])
+
+      React.useEffect(function () {
+        load()
+      }, [load])
+
+      const setField = function (key, value) {
+        setDraft(function (previous) {
+          const next = Object.assign({}, previous)
+          next[key] = value
+          return next
+        })
+        setStatus(null)
+      }
+
+      const save = function () {
+        if (!draft) return
+        const payload = {}
+        for (const field of NUMERIC_FIELDS) payload[field.key] = draft[field.key]
+        for (const field of TOGGLE_FIELDS) payload[field.key] = !!draft[field.key]
+        setStatus({ kind: 'saving' })
+        api
+          .setSettings(payload)
+          .then(function (result) {
+            setState(function (previous) {
+              return Object.assign({}, previous, { settings: result.settings, error: result.error })
+            })
+            setDraft(result.settings)
+            setStatus(result.saved ? { kind: 'saved' } : { kind: 'error', message: result.error })
+          })
+          .catch(function (failure) {
+            setStatus({ kind: 'error', message: (failure && failure.message) || String(failure) })
+          })
+      }
+
+      if (!state || !draft) {
+        return h(
+          'div',
+          { className: 'jw_settings' },
+          h('h2', null, t('settingsLabel', 'Job watch')),
+          h('p', { className: 'intro' }, status && status.kind === 'error' ? t('error') + ': ' + status.message : '…'),
+        )
+      }
+
+      const ranges = state.ranges || {}
+      const defaults = state.defaults || {}
+      const nodes = []
+      for (const field of NUMERIC_FIELDS) {
+        const range = ranges[field.key] || [0, 0]
+        nodes.push(
+          h(
+            'div',
+            { className: 'jw_field', key: field.key },
+            h('label', null, t(field.label, field.key)),
+            h('input', {
+              type: 'number',
+              min: range[0],
+              max: range[1],
+              step: field.step,
+              value: draft[field.key] === undefined || draft[field.key] === null ? '' : String(draft[field.key]),
+              onChange: function (event) {
+                setField(field.key, event.target.value)
+              },
+            }),
+            h('span', { className: 'meta' }, t('settingsRanges', 'Allowed range') + ': ' + range[0] + '–' + range[1] + ' · ' + t('settingsDefaults', 'Defaults') + ': ' + defaults[field.key]),
+            h('span', { className: 'hint' }, t(field.hint, field.key)),
+          ),
+        )
+      }
+      for (const field of TOGGLE_FIELDS) {
+        nodes.push(
+          h(
+            'div',
+            { className: 'jw_field toggle', key: field.key },
+            h('input', {
+              type: 'checkbox',
+              checked: !!draft[field.key],
+              onChange: function (event) {
+                setField(field.key, event.target.checked)
+              },
+            }),
+            h(
+              'div',
+              null,
+              h('label', null, t(field.label, field.key)),
+              h('span', { className: 'hint' }, t(field.hint, field.key)),
+            ),
+          ),
+        )
+      }
+
+      return h(
+        'div',
+        { className: 'jw_settings' },
+        h('h2', null, t('settingsLabel', 'Job watch')),
+        h('p', { className: 'intro' }, t('settingsIntro', '')),
+        nodes,
+        h(
+          'div',
+          { className: 'jw_actions' },
+          h('button', { className: 'jw_btn', type: 'button', disabled: status && status.kind === 'saving', onClick: save }, status && status.kind === 'saving' ? t('settingsSaving', 'Saving…') : t('settingsSave', 'Save')),
+          h(
+            'button',
+            { className: 'jw_btn', type: 'button', onClick: function () { setDraft(Object.assign({}, defaults)); setStatus(null) } },
+            t('settingsReset', 'Reset to defaults'),
+          ),
+          status && status.kind === 'saved' ? h('span', { className: 'jw_ok' }, t('settingsSaved', 'Saved')) : null,
+          status && status.kind === 'error' ? h('span', { className: 'jw_bad' }, t('settingsSaveFailed', 'Save failed') + ': ' + status.message) : null,
+        ),
+        h('p', { className: 'jw_note' }, t('settingsClamped', '')),
+        h('p', { className: 'jw_note' }, t('settingsFile', 'Saved to') + ': ' + (state.path || '')),
+      )
+    }
+
     return {
       inject: ['slots', 'connection', 'locale'],
       apply(ctx) {
@@ -393,6 +739,23 @@ window.__ModuleLoader__.load({
 
         const t = makeT(ctx)
         const api = makeApi(ctx)
+
+        ctx.slots.inject('settings.section', function () {
+          return ctx.slots.register(
+            {
+              name: 'settings.section',
+              id: 'job-watch-settings',
+              order: 55,
+              label: function () {
+                return t('settingsLabel', 'Job watch')
+              },
+              inject: function () {
+                return { api: api, t: t }
+              },
+            },
+            SettingsSection,
+          )
+        })
 
         ctx.slots.inject('conversation.view', function () {
           return ctx.slots.register(

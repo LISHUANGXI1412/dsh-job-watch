@@ -17,6 +17,9 @@ export function apply(ctx, config = {}) {
     pollMs: config.pollMs,
     stallMs: config.stallMs,
     historySeconds: config.historySeconds,
+    // Optional override for the alert-thresholds file; the Host half falls back
+    // to ~/.dsh/job-watch/settings.json.
+    settingsPath: config.settingsPath,
   }
 
   if (typeof ctx.plugin !== 'function') {
