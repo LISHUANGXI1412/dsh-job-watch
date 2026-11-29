@@ -1,0 +1,66 @@
+{
+  "name": "dsh-job-watch",
+  "version": "0.1.0",
+  "description": "Progress, output rate and stall detection for every DeepSeek Harness background job, in the Web UI. See whether a long download or install is moving or hung.",
+  "type": "module",
+  "main": "index.js",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/LISHUANGXI1412/dsh-job-watch"
+  },
+  "homepage": "https://github.com/LISHUANGXI1412/dsh-job-watch#readme",
+  "bugs": {
+    "url": "https://github.com/LISHUANGXI1412/dsh-job-watch/issues"
+  },
+  "author": "LISHUANGXI1412",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "jobs",
+    "background-jobs",
+    "progress",
+    "download",
+    "monitor"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "index.js",
+    "lib/",
+    "client/",
+    "locale/*.json",
+    "cordis.patch.yml",
+    "icon.svg",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client/panel.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@deepseek-ai/dsh-typert-protocol": "0.2.1-rc.2"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-runtime",
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-connection"
+      ]
+    }
+  }
+}

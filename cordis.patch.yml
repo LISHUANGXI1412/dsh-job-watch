@@ -1,0 +1,13 @@
+# dsh-job-watch: background job progress, output rate and stall detection.
+# The Host row owns the sampler and the `jobWatch` RPC namespace; the panel is
+# mounted by package.json `dsh.client`. Config:
+#   pollMs         sampling interval in ms (250..10000, default 1000)
+#   stallMs        "no output for this long" threshold in ms (3000..600000, default 30000)
+#   historySeconds how many per-second rate samples the sparkline keeps (30..600, default 120)
+- insert:
+    - id: job-watch
+      name: dsh-job-watch
+      config:
+        pollMs: 1000
+        stallMs: 30000
+        historySeconds: 120

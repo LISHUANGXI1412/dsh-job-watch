@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Job watch",
+    "description": "Progress, output rate and stall detection for background jobs."
+  }
+}
