@@ -85,14 +85,49 @@ test('auto-stop is off by default: the alert is recorded, the job is untouched',
   h.advance(600000)
   const view = h.tick()
   assert.equal(view.settings.autoKillEnabled, false)
-  // Both the stalled and the low-rate rule are satisfied after ten silent minutes.
+  // After ten silent minutes the stalled rule fires. The low-rate rule does NOT:
+  // this job was never fast, so it is not a relative collapse (the 60 B/s case
+  // from the reported false positive).
   assert.ok(view.alerts.some((alert) => alert.rule === 'stalled'))
-  assert.ok(view.alerts.some((alert) => alert.rule === 'lowRate'))
+  assert.ok(!view.alerts.some((alert) => alert.rule === 'lowRate'))
   for (const alert of view.alerts) {
     assert.equal(alert.autoKilled, false)
     assert.equal(alert.killOutcome, null)
   }
   assert.equal(h.calls.length, 0)
+})
+
+test('the low-rate rule compares against the peak the watcher observed', () => {
+  const job = makeJob()
+  let bytes = 0
+  const h = harness({
+    jobs: [job],
+    getSettings: () => ({ ...DEFAULT_SETTINGS, stallAutoKillMs: 86400000 }),
+  })
+  h.watcher.getRegistry = () => ({
+    list: () => {
+      job.output = { total: bytes }
+      return [job]
+    },
+    kill: () => 'requested',
+  })
+  // Three seconds of a fast stream: the peak is ~100 KB/s.
+  h.tick()
+  for (let i = 1; i <= 3; i += 1) {
+    bytes += 100 * 1024
+    h.advance(1000)
+    h.tick()
+  }
+  // Then it collapses to a trickle for three minutes.
+  bytes += 180
+  h.advance(180000)
+  h.tick()
+  h.advance(180000)
+  const view = h.tick()
+  const alert = view.alerts.find((entry) => entry.rule === 'lowRate')
+  assert.ok(alert, 'a job that was fast and then collapsed must alert')
+  assert.ok(alert.evidence.peakBps >= DEFAULT_SETTINGS.minRateBps * 4)
+  assert.equal(alert.evidence.relativeOnly, true)
 })
 
 test('auto-stop replays the session caller that revealed the job', () => {
@@ -167,6 +202,27 @@ test('an alert reaches the pre-step hook exactly once', async () => {
   const second = await handler({ agent: { id: 'session-1' } }, () => ({ kind: 'enter', messages: [] }))
   assert.equal(second.messages.length, 0)
   assert.equal(h.watcher.pendingAlerts('session-1').length, 0)
+})
+
+test('short labels keep multi-line commands out of the table and the alerts', () => {
+  const full = '$total = 600; Write-Output "== start =="\nfor ($i = 1; $i -le 600; $i++) { Write-Output $i }'
+  const h = harness({
+    jobs: [makeJob({ label: full })],
+    getSettings: () => ({ ...DEFAULT_SETTINGS, stallAutoKillMs: 600000, minRateBps: 0 }),
+  })
+  h.tick()
+  h.advance(600000)
+  const view = h.tick()
+  const job = view.jobs[0]
+  assert.equal(job.label, full, 'the raw command stays available for the tooltip')
+  assert.ok(job.shortLabel.startsWith('$total = 600;'))
+  assert.ok(job.shortLabel.endsWith('…'))
+  assert.ok(!job.shortLabel.includes('\n'))
+  assert.ok(job.shortLabel.length <= 72)
+
+  const alert = view.alerts.find((entry) => entry.rule === 'stalled')
+  assert.equal(alert.jobLabel, job.shortLabel, 'alerts quote the same short tag')
+  assert.equal(alert.jobLabelFull, full)
 })
 
 test('alerts are pruned to a recent feed instead of growing forever', () => {

@@ -50,7 +50,7 @@ command that pauses to think looks exactly like a hang if you sample once.
 | Rule | Fires when | Default threshold |
 |---|---|---|
 | `stalled` | running, and no new bytes / progress change for the whole window | 10 min (`stallAutoKillMs = 600000`) |
-| `lowRate` | average output rate stayed below the floor for the whole window | 8 KiB/s (`minRateBps = 8192`) for 3 min (`lowRateMs = 180000`) |
+| `lowRate` | output rate collapsed relative to the job's own peak and stayed there for the whole window | peak ≥ 4 × 8 KiB/s, then under 8 KiB/s or 20% of that peak for 3 min |
 | `slowEta` | progress fraction is parseable **and** the estimated remaining time exceeded the ceiling for the whole window | 30 min (`maxEtaMs = 1800000`) |
 
 `slowEta` parses the job's progress label: `12/900`, `45%`, `3/8 pages`,
@@ -62,8 +62,20 @@ estimate would be infinite for exactly the jobs this rule exists for.
 Each rule fires **at most once per job**; the job's state is dropped when it
 finishes or ages out of the job list.
 
+**The low-rate rule is relative by default** (`relativeOnly = true`). An absolute
+floor is meaningless for a job that was only ever slow: a script that prints one
+short line per second runs at a healthy 60 B/s, and reporting that as "network
+problem" is a false alarm. So the rule requires two facts before it speaks:
+
+1. the job was once fast — its observed peak reached `4 × minRateBps`;
+2. it has since collapsed — the current rate is below `minRateBps` **or** below
+   20% of that peak — and the collapse held for `lowRateMs`.
+
+Turn `relativeOnly` off in Settings → Job watch to restore the plain absolute
+threshold (useful when every job you run is expected to be fast).
+
 Because `lowRate` is measured on **output** bytes, a transfer that prints nothing
-but keeps advancing its progress label can satisfy it too. If that is your usual
+but keeps advancing its progress label can still look slow. If that is your usual
 workload, set `minRateBps` to `0` (the rule is then disabled) and rely on
 `stalled` + `slowEta`.
 
@@ -75,6 +87,7 @@ workload, set `minRateBps` to `0` (the rule is then disabled) and rely on
 | `minRateBps` | `8192` (8 KiB/s) | 0 – 1 GiB/s | output-rate floor; `0` disables the rule |
 | `lowRateMs` | `180000` (3 min) | 10 s – 1 h | sustain window for lowRate **and** slowEta |
 | `maxEtaMs` | `1800000` (30 min) | 1 min – 7 d | estimated remaining time ceiling |
+| `relativeOnly` | `true` | — | judge low rate against the job's own peak, not an absolute floor |
 | `autoKillEnabled` | `false` | — | stop the job when a rule fires |
 | `notifyEnabled` | `true` | — | tell the AI on its next step |
 
@@ -136,6 +149,9 @@ The bundle patch row `job-watch` accepts:
 
 ## Behaviour notes
 
+- Job names are one-line tags: a multi-line command keeps its first line plus an
+  ellipsis, long commands are cut to ~72 characters. Click the name to expand the
+  full command (it is also in the tooltip); alerts quote the same short tag.
 - Finished jobs stay visible for two minutes, then drop off; their alert state is dropped with them.
 - **Stop** calls the job registry's kill path, so the owning agent still receives the normal completion notice. Auto-stop uses the same path, replayed with the caller that owns the job, and the reason names the rule that fired.
 - Set `autoKillEnabled` from **Settings → Job watch**; the change applies on the next sample, without a restart.

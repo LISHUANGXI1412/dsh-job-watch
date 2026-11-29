@@ -59,6 +59,10 @@ window.__ModuleLoader__.load({
       alertRuleSlowEta: 'slow ETA',
       alertIdle: 'no output for',
       alertRate: 'average',
+      alertPeak: 'peak',
+      fullCommand: 'Full command',
+      expandCommand: 'Show the full command',
+      collapseCommand: 'Collapse the command',
       alertBelow: 'below',
       alertEta: 'estimated',
       alertAbove: 'above',
@@ -81,6 +85,8 @@ window.__ModuleLoader__.load({
       settingsAutoKillHint: 'Off by default. Output bytes are not download bytes, so a silent but healthy transfer looks exactly like a dead one; a wrong auto-stop throws away work.',
       settingsNotify: 'Tell the AI on its next step',
       settingsNotifyHint: 'Injects one short message per alert into the next agent step. It is delivered once per session and never when no alert is pending.',
+      settingsRelative: 'Only alert on a drop relative to the job\'s own peak',
+      settingsRelativeHint: 'On by default. A job that was always slow (one short line per second) is healthy, so the low-rate rule needs the job to have reached 4 × the rate floor before it counts a collapse. Turn this off for the old absolute threshold.',
       settingsStall: 'Stalled after (ms of silence)',
       settingsStallHint: 'A running job that printed nothing and changed no progress label for this long counts as stalled.',
       settingsMinRate: 'Minimum output rate (bytes/s)',
@@ -143,6 +149,10 @@ window.__ModuleLoader__.load({
       alertRuleSlowEta: '预估过久',
       alertIdle: '无输出',
       alertRate: '平均速率',
+      alertPeak: '峰值',
+      fullCommand: '完整命令',
+      expandCommand: '展开完整命令',
+      collapseCommand: '收起命令',
       alertBelow: '低于',
       alertEta: '预估剩余',
       alertAbove: '超过',
@@ -165,6 +175,8 @@ window.__ModuleLoader__.load({
       settingsAutoKillHint: '默认关闭。输出字节不等于下载字节：一个安静但正常的传输看起来和死掉的一模一样，误杀会白扔掉已经完成的工作。',
       settingsNotify: '在下一步告知 AI',
       settingsNotifyHint: '把每条警报作为一条短消息注入下一步的上下文。每个会话只投递一次，没有警报时不动任何消息。',
+      settingsRelative: '只按「相对该任务自身峰值」的下滑报警',
+      settingsRelativeHint: '默认开启。本来就慢的任务（每秒只打印一行）是正常的，所以低速规则要求该任务曾达到速率门槛的 4 倍，才把随后的下滑当作异常。关闭后退回旧的绝对阈值判定。',
       settingsStall: '静默多久算卡死（毫秒）',
       settingsStallHint: '运行中的任务连续这么久没有新输出、进度标签也没变化，就算卡死。',
       settingsMinRate: '最低输出速率（字节/秒）',
@@ -191,6 +203,9 @@ window.__ModuleLoader__.load({
       '.jw_row:hover td { background: rgba(127,127,127,.07); }',
       '.jw_row.stalled td { background: rgba(249,115,22,.10); }',
       '.jw_name { font-weight: 500; }',
+      '.jw_name.clickable { cursor: pointer; }',
+      '.jw_name.clickable:hover { text-decoration: underline; text-decoration-style: dotted; }',
+      '.jw_fullcmd { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 180px; overflow: auto; margin-top: 5px; padding: 6px 8px; border-radius: 6px; background: rgba(127,127,127,.12); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; line-height: 1.5; }',
       '.jw_kind { opacity: .5; font-size: 11px; margin-left: 6px; }',
       '.jw_prog { opacity: .7; font-size: 11px; margin-top: 2px; }',
       '.jw_state { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }',
@@ -345,7 +360,7 @@ window.__ModuleLoader__.load({
     function alertDetail(t, alert) {
       const evidence = alert.evidence || {}
       if (alert.rule === 'lowRate') {
-        return t('alertRate') + ' ' + formatBytesRate(evidence.avgBps) + ' ' + t('alertBelow') + ' ' + formatBytesRate(evidence.thresholdBps) + ' · ' + formatIdle(evidence.windowMs)
+        return t('alertRate') + ' ' + formatBytesRate(evidence.avgBps) + ' · ' + t('alertPeak') + ' ' + formatBytesRate(evidence.peakBps) + ' · ' + t('alertBelow') + ' ' + formatBytesRate(evidence.thresholdBps) + ' · ' + formatIdle(evidence.windowMs)
       }
       if (alert.rule === 'slowEta') {
         return t('alertEta') + ' ' + formatIdle(evidence.etaMs) + ' ' + t('alertAbove') + ' ' + formatIdle(evidence.thresholdMs) + ' · ' + t('alertFraction') + ' ' + percent(evidence.fraction)
@@ -368,7 +383,7 @@ window.__ModuleLoader__.load({
             'div',
             { key: alert.id, className: 'jw_alert' },
             h('span', { className: 'rule ' + alert.rule }, ruleLabel(t, alert.rule)),
-            h('span', { className: 'job' }, alert.jobLabel || alert.jobId),
+            h('span', { className: 'job', title: alert.jobLabelFull || alert.jobLabel || '' }, alert.jobLabel || alert.jobId),
             h('span', { className: 'nums' }, alertDetail(t, alert)),
             h('span', { className: alert.autoKilled ? 'killed' : 'kept' }, alert.autoKilled ? t('alertAutoKilled', 'stopped automatically') : t('alertNotKilled', 'not stopped, notice only')),
             h('span', { className: 'meta' }, t('alertAt', 'at') + ' ' + new Date(alert.at).toLocaleTimeString()),
@@ -419,6 +434,7 @@ window.__ModuleLoader__.load({
       const [error, setError] = React.useState(null)
       const [paused, setPaused] = React.useState(false)
       const [killing, setKilling] = React.useState(null)
+      const [expanded, setExpanded] = React.useState(null)
       const [updatedAt, setUpdatedAt] = React.useState(0)
 
       const load = React.useCallback(function () {
@@ -471,6 +487,15 @@ window.__ModuleLoader__.load({
       }
 
       const jobs = (data && data.jobs) || []
+      const expandedMap = expanded || {}
+      const toggleCommand = function (id) {
+        setExpanded(function (previous) {
+          const next = Object.assign({}, previous)
+          if (next[id]) delete next[id]
+          else next[id] = true
+          return next
+        })
+      }
       const statusLabel = function (job) {
         if (job.stalled) return t('stalled')
         return t(job.status, job.status)
@@ -531,7 +556,25 @@ window.__ModuleLoader__.load({
                     h(
                       'td',
                       null,
-                      h('div', { className: 'jw_name' }, job.label, job.kind ? h('span', { className: 'jw_kind' }, job.kind) : null),
+                      h(
+                        'div',
+                        {
+                          className: 'jw_name clickable',
+                          title: (job.label || job.shortLabel || '') + '\n' + t('expandCommand'),
+                          role: 'button',
+                          tabIndex: 0,
+                          onClick: function () { toggleCommand(job.id) },
+                          onKeyDown: function (event) {
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault()
+                              toggleCommand(job.id)
+                            }
+                          },
+                        },
+                        job.shortLabel || job.label,
+                        job.kind ? h('span', { className: 'jw_kind' }, job.kind) : null,
+                      ),
+                      expandedMap[job.id] ? h('div', { className: 'jw_fullcmd' }, job.label) : null,
                       job.progress ? h('div', { className: 'jw_prog' }, job.progress) : null,
                     ),
                     h(
@@ -588,6 +631,7 @@ window.__ModuleLoader__.load({
     ]
 
     const TOGGLE_FIELDS = [
+      { key: 'relativeOnly', label: 'settingsRelative', hint: 'settingsRelativeHint' },
       { key: 'autoKillEnabled', label: 'settingsAutoKill', hint: 'settingsAutoKillHint' },
       { key: 'notifyEnabled', label: 'settingsNotify', hint: 'settingsNotifyHint' },
     ]

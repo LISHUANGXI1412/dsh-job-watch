@@ -123,8 +123,10 @@ test('the notice is bilingual and says whether the job was stopped', () => {
 })
 
 test('every rule renders its own numbers', () => {
-  const lowRate = formatAlert(alert({ rule: 'lowRate', evidence: { avgBps: 100, thresholdBps: 8192, windowMs: 180000 } }), 'en')
+  const lowRate = formatAlert(alert({ rule: 'lowRate', evidence: { avgBps: 100, thresholdBps: 8192, peakBps: 1024 * 1024, windowMs: 180000 } }), 'en')
   assert.match(lowRate, /8\.0 KB\/s/)
+  assert.match(lowRate, /1\.0 MB\/s/)
+  assert.match(lowRate, /peak/)
   const slowEta = formatAlert(alert({ rule: 'slowEta', evidence: { etaMs: 3600000, thresholdMs: 1800000, fraction: 0.25, elapsedMs: 60000 } }), 'en')
   assert.match(slowEta, /25%/)
   assert.match(slowEta, /1h/)

@@ -28,8 +28,13 @@ function view(t, now) {
   return derive(t, { now, stallMs: 30000 })
 }
 
-function fire(t, now, overrides = {}) {
-  return evaluateAlerts(t, { now, view: view(t, now), settings: { ...DEFAULT_SETTINGS, ...overrides } })
+function fire(t, now, overrides = {}, extra = {}) {
+  return evaluateAlerts(t, {
+    now,
+    view: view(t, now),
+    settings: { ...DEFAULT_SETTINGS, ...overrides },
+    ...extra,
+  })
 }
 
 const running = (overrides = {}) => ({ id: 'job_1', kind: 'shell', label: 'curl', status: 'running', startedAt: 0, output: { total: 0 }, ...overrides })
@@ -65,21 +70,25 @@ test('stalled does not fire for a finished job', () => {
   assert.equal(fire(t, 900000, { stallAutoKillMs: 600000, minRateBps: 0 }).length, 0)
 })
 
-// ---- lowRate ---------------------------------------------------------------
+// ---- lowRate (absolute mode, relativeOnly: false) --------------------------
+// The default relative mode is covered further down and in watcher-alerts.
+
+const absolute = { lowRateMs: 180000, stallAutoKillMs: 86400000, relativeOnly: false }
 
 test('lowRate needs the whole window below the threshold', () => {
   const t = tracker(running(), [
     { t: 0, bytes: 0, status: 'running' },
     { t: 180000, bytes: 0, status: 'running' },
   ])
-  assert.equal(fire(t, 0, { lowRateMs: 180000, stallAutoKillMs: 86400000 }).length, 0)
-  assert.equal(fire(t, 60000, { lowRateMs: 180000, stallAutoKillMs: 86400000 }).length, 0)
-  const alerts = fire(t, 180000, { lowRateMs: 180000, stallAutoKillMs: 86400000 })
+  assert.equal(fire(t, 0, absolute).length, 0)
+  assert.equal(fire(t, 60000, absolute).length, 0)
+  const alerts = fire(t, 180000, absolute)
   assert.equal(alerts.length, 1)
   assert.equal(alerts[0].rule, 'lowRate')
   assert.equal(alerts[0].evidence.avgBps, 0)
   assert.equal(alerts[0].evidence.thresholdBps, DEFAULT_SETTINGS.minRateBps)
   assert.equal(alerts[0].evidence.windowMs, 180000)
+  assert.equal(alerts[0].evidence.relativeOnly, false)
 })
 
 test('lowRate does not fire when the rate is above the threshold', () => {
@@ -87,7 +96,7 @@ test('lowRate does not fire when the rate is above the threshold', () => {
     { t: 0, bytes: 0, status: 'running' },
     { t: 180000, bytes: 180000 * 50000, status: 'running' },
   ])
-  assert.equal(fire(t, 180000, { lowRateMs: 180000, stallAutoKillMs: 86400000 }).length, 0)
+  assert.equal(fire(t, 180000, absolute).length, 0)
 })
 
 test('a brief burst resets the low-rate window', () => {
@@ -95,22 +104,90 @@ test('a brief burst resets the low-rate window', () => {
     { t: 0, bytes: 0, status: 'running' },
     { t: 120000, bytes: 0, status: 'running' },
   ])
-  const opts = { lowRateMs: 180000, stallAutoKillMs: 86400000 }
-  assert.equal(fire(t, 120000, opts).length, 0)
+  assert.equal(fire(t, 120000, absolute).length, 0)
 
   // Bytes jump: the sampled rate is now far above the threshold.
   const burst = 50 * 1024 * 1024
   record(t, { t: 121000, bytes: burst, status: 'running' })
-  assert.equal(fire(t, 121000, opts).length, 0)
+  assert.equal(fire(t, 121000, absolute).length, 0)
   assert.equal(t.alerts.lowSince, null, 'the burst resets the streak')
 
   // Five quiet samples push the burst out of the averaging window; the streak
   // restarts at 126000 and needs another full window.
   for (let i = 1; i <= 5; i += 1) record(t, { t: 121000 + i * 1000, bytes: burst, status: 'running' })
-  assert.equal(fire(t, 126000, opts).length, 0)
+  assert.equal(fire(t, 126000, absolute).length, 0)
   assert.equal(t.alerts.lowSince, 126000)
-  assert.equal(fire(t, 305999, opts).length, 0)
-  assert.equal(fire(t, 306000, opts).length, 1)
+  assert.equal(fire(t, 305999, absolute).length, 0)
+  assert.equal(fire(t, 306000, absolute).length, 1)
+})
+
+// ---- lowRate (relative mode, the default) ---------------------------------
+
+const relative = { lowRateMs: 180000, stallAutoKillMs: 86400000 }
+
+test('relative lowRate never fires for a job that was never fast', () => {
+  // One short line per second is a healthy 60 B/s job, not a network problem.
+  const t = tracker(running(), [
+    { t: 0, bytes: 0, status: 'running' },
+    { t: 60000, bytes: 60 * 60, status: 'running' },
+    { t: 180000, bytes: 60 * 180, status: 'running' },
+  ])
+  assert.equal(fire(t, 180000, relative, { peakBps: 60 }).length, 0)
+  assert.equal(fire(t, 360000, relative, { peakBps: 60 }).length, 0)
+})
+
+test('relative lowRate fires after a fast job collapses', () => {
+  const peakBps = 1024 * 1024
+  const fastBytes = 60 * 1024 * 1024
+  const t = tracker(running(), [
+    { t: 0, bytes: 0, status: 'running' },
+    { t: 60000, bytes: fastBytes, status: 'running' },
+  ])
+  assert.equal(fire(t, 60000, relative, { peakBps }).length, 0, 'still running at peak')
+
+  // The stream stops. Five quiet samples slide the fast phase out of the
+  // averaging window, which is what the per-second sampler sees in production.
+  record(t, { t: 240000, bytes: fastBytes, status: 'running' })
+  for (let i = 1; i <= 5; i += 1) record(t, { t: 240000 + i * 1000, bytes: fastBytes, status: 'running' })
+  assert.equal(fire(t, 245000, relative, { peakBps }).length, 0, 'the streak starts here')
+  const alerts = fire(t, 425000, relative, { peakBps })
+  assert.equal(alerts.length, 1)
+  assert.equal(alerts[0].rule, 'lowRate')
+  assert.equal(alerts[0].evidence.relativeOnly, true)
+  assert.equal(alerts[0].evidence.peakBps, peakBps)
+  assert.ok(alerts[0].evidence.avgBps < DEFAULT_SETTINGS.minRateBps)
+})
+
+test('relative lowRate needs the sustained window, not one slow sample', () => {
+  const peakBps = 1024 * 1024
+  const fastBytes = 60 * 1024 * 1024
+  const t = tracker(running(), [
+    { t: 0, bytes: 0, status: 'running' },
+    { t: 60000, bytes: fastBytes, status: 'running' },
+  ])
+  assert.equal(fire(t, 60000, relative, { peakBps }).length, 0)
+  record(t, { t: 240000, bytes: fastBytes, status: 'running' })
+  for (let i = 1; i <= 5; i += 1) record(t, { t: 240000 + i * 1000, bytes: fastBytes, status: 'running' })
+  const collapseAt = fire(t, 245000, relative, { peakBps })
+  assert.equal(collapseAt.length, 0)
+  assert.equal(t.alerts.lowSince, 245000)
+  // The collapse starts at 245000; 179999 ms later is still short of the window.
+  assert.equal(fire(t, 424999, relative, { peakBps }).length, 0)
+  assert.equal(fire(t, 425000, relative, { peakBps }).length, 1)
+})
+
+test('relativeOnly=false falls back to the absolute threshold', () => {
+  // Never fast, but the user asked for the absolute rule: it fires.
+  const t = tracker(running(), [
+    { t: 0, bytes: 0, status: 'running' },
+    { t: 180000, bytes: 0, status: 'running' },
+  ])
+  const opts = { ...relative, relativeOnly: false }
+  assert.equal(fire(t, 0, opts, { peakBps: 0 }).length, 0)
+  const alerts = fire(t, 180000, opts, { peakBps: 0 })
+  assert.equal(alerts.length, 1)
+  assert.equal(alerts[0].rule, 'lowRate')
+  assert.equal(alerts[0].evidence.relativeOnly, false)
 })
 
 // ---- slowEta ---------------------------------------------------------------
