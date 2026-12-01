@@ -241,6 +241,53 @@ test('resetting the rule memory lets a new run report again', () => {
   assert.equal(fire(t, 600001, opts).length, 1)
 })
 
+test('a rule re-arms after recovery so a second stall is reported', () => {
+  const opts = { stallAutoKillMs: 600000, minRateBps: 0 }
+  const t = tracker(running(), [{ t: 0, bytes: 0, status: 'running' }])
+  assert.equal(fire(t, 600000, opts).length, 1)
+  // Output resumes: the silence ends, so the rule must go back to armed.
+  record(t, { t: 700000, bytes: 100, status: 'running' })
+  assert.equal(fire(t, 700000, opts).length, 0)
+  // A fresh ten-minute silence is a new episode, not the tail of the old one.
+  const again = fire(t, 1300000, opts)
+  assert.equal(again.length, 1)
+  assert.equal(again[0].rule, 'stalled')
+})
+
+test('the cooldown keeps an oscillating job from spamming alerts', () => {
+  const opts = { stallAutoKillMs: 30000, lowRateMs: 180000, minRateBps: 0 }
+  const t = tracker(running(), [{ t: 0, bytes: 0, status: 'running' }])
+  assert.equal(fire(t, 30000, opts).length, 1)
+  record(t, { t: 40000, bytes: 50, status: 'running' })
+  assert.equal(fire(t, 40000, opts).length, 0)
+  // Stalled again, but too soon after the first alert to speak.
+  assert.equal(fire(t, 70000, opts).length, 0)
+  // Past the cooldown, the same silence is reported.
+  const later = fire(t, 220000, opts)
+  assert.equal(later.length, 1)
+  assert.equal(later[0].rule, 'stalled')
+})
+
+test('lowRate re-arms and reports a second collapse', () => {
+  const opts = { minRateBps: 8192, relativeOnly: false, lowRateMs: 60000, stallAutoKillMs: 86400000 }
+  const t = tracker(running(), [
+    { t: 0, bytes: 0, status: 'running' },
+    { t: 60000, bytes: 0, status: 'running' },
+  ])
+  assert.equal(fire(t, 60000, opts).length, 0)
+  assert.equal(fire(t, 120000, opts).length, 1, 'the first collapse is reported')
+  // A burst clears the rule.
+  const burst = 50 * 1024 * 1024
+  record(t, { t: 121000, bytes: burst, status: 'running' })
+  assert.equal(fire(t, 121000, opts).length, 0)
+  for (let i = 1; i <= 5; i += 1) record(t, { t: 121000 + i * 1000, bytes: burst, status: 'running' })
+  assert.equal(fire(t, 126000, opts).length, 0)
+  // The second sustained collapse, past the cooldown, is reported too.
+  const second = fire(t, 186000, opts)
+  assert.equal(second.length, 1)
+  assert.equal(second[0].rule, 'lowRate')
+})
+
 // ---- progress parsing ------------------------------------------------------
 
 test('progress labels parse in the shapes jobs actually print', () => {

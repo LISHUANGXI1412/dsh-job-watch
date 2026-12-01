@@ -41,6 +41,19 @@ function harness(options = {}) {
     watcher,
     jobs,
     calls,
+    // Advance the clock in real sampling steps. A single >30 s jump is a
+    // scheduler gap to the watcher (sleep/resume), so ten minutes of intended
+    // observation must be ticked through like the host does.
+    run(ms) {
+      let remaining = Math.max(0, Math.round(ms))
+      while (remaining > 0) {
+        const delta = Math.min(1000, remaining)
+        now += delta
+        remaining -= delta
+        watcher.tick()
+      }
+      return watcher.snapshot()
+    },
     tick() {
       watcher.tick()
       return watcher.snapshot()
@@ -60,7 +73,7 @@ test('a stalled job raises one alert and, when enabled, is auto-stopped', () => 
     getSettings: () => ({ ...DEFAULT_SETTINGS, stallAutoKillMs: 600000, minRateBps: 0, autoKillEnabled: true }),
   })
   h.tick()
-  h.advance(600000)
+  h.run(600000)
   const view = h.tick()
   assert.equal(view.alerts.length, 1)
   const alert = view.alerts[0]
@@ -73,7 +86,7 @@ test('a stalled job raises one alert and, when enabled, is auto-stopped', () => 
   assert.match(h.calls[0].reason, /idleMs=600000/)
 
   // More ticks cannot send a second stop for the same job and rule.
-  h.advance(60000)
+  h.run(60000)
   const again = h.tick()
   assert.equal(h.calls.length, 1)
   assert.equal(again.alerts.length, 1)
@@ -82,7 +95,7 @@ test('a stalled job raises one alert and, when enabled, is auto-stopped', () => 
 test('auto-stop is off by default: the alert is recorded, the job is untouched', () => {
   const h = harness()
   h.tick()
-  h.advance(600000)
+  h.run(600000)
   const view = h.tick()
   assert.equal(view.settings.autoKillEnabled, false)
   // After ten silent minutes the stalled rule fires. The low-rate rule does NOT:
@@ -118,11 +131,12 @@ test('the low-rate rule compares against the peak the watcher observed', () => {
     h.advance(1000)
     h.tick()
   }
-  // Then it collapses to a trickle for three minutes.
-  bytes += 180
-  h.advance(180000)
-  h.tick()
-  h.advance(180000)
+  // Then it collapses to a trickle for three minutes, sampled once a second the
+  // way the host samples: one big jump would be a scheduler gap, not a measure.
+  for (let i = 0; i < 185; i += 1) {
+    h.advance(1000)
+    h.tick()
+  }
   const view = h.tick()
   const alert = view.alerts.find((entry) => entry.rule === 'lowRate')
   assert.ok(alert, 'a job that was fast and then collapsed must alert')
@@ -153,8 +167,12 @@ test('auto-stop replays the session caller that revealed the job', () => {
     historySeconds: 10,
   })
   watcher.tick()
-  now += 600000
-  watcher.tick()
+  // Ten silent minutes, sampled the way the host samples them: one jump would
+  // be a scheduler gap rather than ten minutes of observation.
+  for (let i = 0; i < 600; i += 1) {
+    now += 1000
+    watcher.tick()
+  }
   assert.equal(calls.length, 1)
   assert.equal(calls[0].caller, 'session-9')
 })
@@ -170,7 +188,7 @@ test('a failing kill is recorded instead of thrown', () => {
     },
   })
   h.tick()
-  h.advance(600000)
+  h.run(600000)
   const alert = h.tick().alerts[0]
   assert.equal(alert.autoKilled, false)
   assert.match(alert.killReason, /unknown or foreign job/)
@@ -189,7 +207,7 @@ test('an alert reaches the pre-step hook exactly once', async () => {
     getSettings: () => ({ ...DEFAULT_SETTINGS, stallAutoKillMs: 600000, minRateBps: 0 }),
   })
   h.tick()
-  h.advance(600000)
+  h.run(600000)
   h.tick()
   assert.equal(h.watcher.pendingAlerts('session-1').length, 1)
 
@@ -211,7 +229,7 @@ test('short labels keep multi-line commands out of the table and the alerts', ()
     getSettings: () => ({ ...DEFAULT_SETTINGS, stallAutoKillMs: 600000, minRateBps: 0 }),
   })
   h.tick()
-  h.advance(600000)
+  h.run(600000)
   const view = h.tick()
   const job = view.jobs[0]
   assert.equal(job.label, full, 'the raw command stays available for the tooltip')
@@ -233,7 +251,7 @@ test('alerts are pruned to a recent feed instead of growing forever', () => {
     getSettings: () => ({ ...DEFAULT_SETTINGS, stallAutoKillMs: 600000, minRateBps: 0 }),
   })
   h.tick()
-  h.advance(600000)
+  h.run(600000)
   const view = h.tick()
   assert.equal(view.alerts.length, 25)
   assert.equal(h.watcher.alerts[0].jobId, 'job_39', 'the feed is newest first and bounded')

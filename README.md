@@ -59,8 +59,11 @@ command that pauses to think looks exactly like a hang if you sample once.
 output-byte rate — a silent download moves no output bytes, so a byte-based
 estimate would be infinite for exactly the jobs this rule exists for.
 
-Each rule fires **at most once per job**; the job's state is dropped when it
-finishes or ages out of the job list.
+Each rule fires once per **sustained episode**: it re-arms as soon as the
+condition clears, so a job that stalls, recovers and stalls again is reported a
+second time — but not more often than one cooldown window after the previous
+alert, so an oscillating job cannot flood the feed. The job's rule state is
+dropped when it finishes or ages out of the job list.
 
 **The low-rate rule is relative by default** (`relativeOnly = true`). An absolute
 floor is meaningless for a job that was only ever slow: a script that prints one
@@ -78,6 +81,25 @@ Because `lowRate` is measured on **output** bytes, a transfer that prints nothin
 but keeps advancing its progress label can still look slow. If that is your usual
 workload, set `minRateBps` to `0` (the rule is then disabled) and rely on
 `stalled` + `slowEta`.
+
+### When the world is uncooperative
+
+- **A scheduler gap is not a stall.** If the host stops ticking for more than a
+  minute (laptop sleep, a suspended VM, a long GC pause), the next tick rebases
+  each surviving job's activity timestamp instead of reading the gap as silence.
+  Without that, resuming the machine reports every running job as hung at once —
+  and with auto-stop on, kills all of them.
+- **The "was it fast?" reference is a rolling peak**, not a lifetime maximum: it
+  looks back about two sustain windows. One early burst cannot define "normal"
+  for the rest of a long download.
+- **A failed auto-stop is retried** on later ticks while the job is still alive
+  (up to 30 attempts), and the alert keeps the registry's error text.
+- **Failures are visible.** A failing jobs service, an unreadable settings file
+  or a refused stop is shown in the panel with the underlying error instead of
+  an empty list or a silent no-op. A stop failure stays on screen for at least
+  five seconds even though the panel polls once a second.
+- **Stale alerts are not injected.** An alert older than 30 minutes stays in the
+  panel; it is not fed to the model as if it described the present.
 
 ### Defaults
 

@@ -33,10 +33,12 @@ window.__ModuleLoader__.load({
       kill: 'Stop',
       killBusy: 'Stopping…',
       killConfirm: 'Stop this job?',
+      killFailed: 'Stop failed: ',
       empty: 'No background jobs right now.',
       emptyHint: 'Long commands started with run_in_background appear here while they run.',
       unavailable: 'The jobs service is not available in this profile.',
       error: 'Error',
+      jobServiceError: 'Job service call failed: ',
       hostPending: 'The Host half is not loaded yet. Restart DSH once after installing this plugin; this page already has the panel, but the RPC service behind it is not registered.',
       jobs: 'jobs',
       peak: 'peak',
@@ -79,6 +81,7 @@ window.__ModuleLoader__.load({
       settingsSaving: 'Saving…',
       settingsSaved: 'Saved',
       settingsSaveFailed: 'Save failed',
+      settingsFileError: 'The settings file could not be read or saved. The values below may not be the saved ones (defaults when reading failed).',
       settingsReset: 'Reset to defaults',
       settingsClamped: 'Out-of-range values are clamped to the allowed range and the panel shows what was stored.',
       settingsAutoKill: 'Auto-stop jobs when an alert fires',
@@ -123,10 +126,12 @@ window.__ModuleLoader__.load({
       kill: '终止',
       killBusy: '终止中…',
       killConfirm: '确定终止这个任务？',
+      killFailed: '终止失败：',
       empty: '当前没有后台任务。',
       emptyHint: '用 run_in_background 启动的长命令，在运行期间会出现在这里。',
       unavailable: '当前 profile 没有可用的 jobs 服务。',
       error: '出错',
+      jobServiceError: '任务服务调用失败：',
       hostPending: '宿主侧尚未加载。安装本插件后需要重启一次 DSH：这个页面已经有面板了，但它背后的 RPC 服务还没注册。',
       jobs: '个任务',
       peak: '峰值',
@@ -169,6 +174,7 @@ window.__ModuleLoader__.load({
       settingsSaving: '保存中…',
       settingsSaved: '已保存',
       settingsSaveFailed: '保存失败',
+      settingsFileError: '设置文件读取/保存失败，下面显示的值可能并非已保存的值（读取失败时为默认值）。',
       settingsReset: '恢复默认值',
       settingsClamped: '超出范围的数值会被收进允许范围，面板显示的是实际存下来的值。',
       settingsAutoKill: '警报触发时自动中止任务',
@@ -225,6 +231,11 @@ window.__ModuleLoader__.load({
       '.jw_empty { padding: 22px 4px; font-size: 13px; opacity: .75; }',
       '.jw_empty small { display: block; margin-top: 6px; opacity: .8; }',
       '.jw_err { padding: 10px 12px; border-radius: 8px; background: rgba(239,68,68,.12); color: #ef4444; font-size: 12.5px; }',
+      '.jw_killerr { color: #ef4444; font-size: 11px; line-height: 1.5; margin-top: 3px; overflow-wrap: anywhere; }',
+      '.jw_svcerr { padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(234,179,8,.45); background: rgba(234,179,8,.10); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }',
+      '.jw_setterr { display: flex; flex-direction: column; gap: 5px; padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(239,68,68,.45); background: rgba(239,68,68,.10); font-size: 12px; line-height: 1.5; }',
+      '.jw_setterr strong { font-weight: 600; color: #ef4444; }',
+      '.jw_setterr code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; opacity: .85; white-space: pre-wrap; overflow-wrap: anywhere; }',
       '.jw_note { font-size: 11.5px; opacity: .55; line-height: 1.5; }',
       '.jw_thresholds { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11.5px; opacity: .75; align-items: center; }',
       '.jw_thresholds b { font-weight: 600; }',
@@ -434,6 +445,10 @@ window.__ModuleLoader__.load({
       const [error, setError] = React.useState(null)
       const [paused, setPaused] = React.useState(false)
       const [killing, setKilling] = React.useState(null)
+      // Last failed stop, keyed by job id: shown inline under that job until the
+      // next successful poll clears it. A stop that resolves `{ ok: false }` is a
+      // refusal, not a success, and used to be indistinguishable in the UI.
+      const [killError, setKillError] = React.useState(null)
       const [expanded, setExpanded] = React.useState(null)
       const [updatedAt, setUpdatedAt] = React.useState(0)
 
@@ -443,6 +458,12 @@ window.__ModuleLoader__.load({
           .then(function (value) {
             setData(value)
             setError(null)
+            // A stop failure stays visible long enough to be read: the 1 Hz
+            // poll would otherwise clear it within a second.
+            setKillError(function (current) {
+              if (current && Date.now() - (current.at || 0) < 5000) return current
+              return null
+            })
             setUpdatedAt(Date.now())
             return value
           })
@@ -477,10 +498,21 @@ window.__ModuleLoader__.load({
         setKilling(job.id)
         api
           .kill(job.id)
-          .then(function () {
+          .then(function (result) {
+            // kill() resolves for both outcomes: `{ ok: true }` when the registry
+            // accepted the stop, `{ ok: false, reason }` when it refused or the
+            // jobs service was unavailable. Only a transport failure rejects.
+            if (result && result.ok === false) {
+              setKillError({ id: job.id, at: Date.now(), message: String(result.reason || result.outcome || 'unknown') })
+              return null
+            }
+            setKillError(null)
             return load()
           })
-          .catch(function () {})
+          .catch(function (failure) {
+            setKillError({ id: job.id, at: Date.now(), message: (failure && failure.message) || String(failure) })
+            return null
+          })
           .then(function () {
             setKilling(null)
           })
@@ -525,6 +557,11 @@ window.__ModuleLoader__.load({
           : null,
         data ? h(Thresholds, { t: t, settings: data.settings || {} }) : null,
         data ? h(AlertFeed, { t: t, alerts: data.alerts || [] }) : null,
+        // The Host reports a failed jobs-service call here instead of pretending
+        // the list is simply empty; `lastError` is null/absent in the happy path.
+        data && data.lastError
+          ? h('div', { className: 'jw_svcerr', role: 'status' }, t('jobServiceError', 'Job service call failed: ') + String(data.lastError))
+          : null,
         data && !data.available ? h('div', { className: 'jw_empty' }, t('unavailable'), data.reason ? h('small', null, data.reason) : null) : null,
         data && data.available && jobs.length === 0 ? h('div', { className: 'jw_empty' }, t('empty'), h('small', null, t('emptyHint'))) : null,
         data && jobs.length > 0
@@ -576,6 +613,9 @@ window.__ModuleLoader__.load({
                       ),
                       expandedMap[job.id] ? h('div', { className: 'jw_fullcmd' }, job.label) : null,
                       job.progress ? h('div', { className: 'jw_prog' }, job.progress) : null,
+                      killError && killError.id === job.id
+                        ? h('div', { className: 'jw_killerr', role: 'status' }, t('killFailed', 'Stop failed: ') + killError.message)
+                        : null,
                     ),
                     h(
                       'td',
@@ -749,6 +789,16 @@ window.__ModuleLoader__.load({
         'div',
         { className: 'jw_settings' },
         h('h2', null, t('settingsLabel', 'Job watch')),
+        // A corrupt or unwritable settings file used to be invisible here: the
+        // Host returned defaults and the page looked like a normal, saved state.
+        state.error
+          ? h(
+              'div',
+              { className: 'jw_setterr', role: 'status' },
+              h('strong', null, t('settingsFileError', 'The settings file could not be read or saved. The values below may not be the saved ones.')),
+              h('code', null, String(state.error)),
+            )
+          : null,
         h('p', { className: 'intro' }, t('settingsIntro', '')),
         nodes,
         h(
