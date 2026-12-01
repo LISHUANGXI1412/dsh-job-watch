@@ -1,6 +1,6 @@
 {
   "name": "dsh-job-watch",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Progress, output rate and stall detection for every DeepSeek Harness background job, in the Web UI. See whether a long download or install is moving or hung, with optional stall/low-rate/slow-ETA alerts, AI notification and adjustable thresholds.",
   "type": "module",
   "main": "index.js",
