@@ -7,12 +7,13 @@
 //
 // Note: `lib/remote.mjs` imports `@deepseek-ai/dsh-typert-protocol`, which must be
 // installed next to this package (the Host resolves it from the package real
-// path, not from the profile). `npm install --no-save` in the package directory
-// is enough when installing from a local checkout.
+// path, not from the profile). `npm install --ignore-scripts` in the package
+// directory is enough when installing from a local checkout; it also installs
+// the protocol's peer dependencies (cordis 4.2.0, dsh-error 0.3.0-rc.1).
 export const name = 'dsh-job-watch'
 export const inject = []
 
-export function apply(ctx, config = {}) {
+export async function apply(ctx, config = {}) {
   const settings = {
     pollMs: config.pollMs,
     stallMs: config.stallMs,
@@ -27,11 +28,14 @@ export function apply(ctx, config = {}) {
     return
   }
 
-  import('./lib/remote.mjs')
-    .then((module) => {
-      ctx.plugin(module.JobWatchRemoteService, settings)
-    })
-    .catch((error) => {
-      console.error('[dsh-job-watch] remote service failed to register:', error)
-    })
+  try {
+    const module = await import('./lib/remote.mjs')
+    // `await` matters: a service that fails while its fiber activates (e.g. an
+    // old typert-protocol on the new cordis) rejects here and is reported,
+    // instead of being logged as a successful registration.
+    await ctx.plugin(module.JobWatchRemoteService, settings)
+    console.log('[dsh-job-watch] RPC service registered (jobWatch)')
+  } catch (error) {
+    console.error('[dsh-job-watch] remote service failed to register:', error)
+  }
 }

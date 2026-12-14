@@ -137,3 +137,52 @@ test('a throwing session store does not break sampling', () => {
 
   assert.deepEqual(w.snapshot().jobs.map((entry) => entry.id), ['bash-unowned'])
 })
+
+test('live agents are asked as callers even when the session store knows none', () => {
+  // DSH 0.3.0-rc.1: job ownership is the live Agent, and `list(caller)` compares
+  // against `owner.id` (the agent id). The agent registry is the direct source.
+  const asked = []
+  const registry = {
+    list(caller) {
+      asked.push(caller)
+      return caller === 'session-agent' ? [job('bash-agent-owned')] : []
+    },
+  }
+  const w = new JobWatcher({
+    getRegistry: () => registry,
+    getSessions: () => ({ list: () => [] }),
+    getAgents: () => ({ list: () => [{ id: 'session-agent', ctx: {} }] }),
+    now: () => 0,
+    pollMs: 1000,
+    stallMs: 30000,
+    historySeconds: 10,
+  })
+  w.tick()
+
+  assert.deepEqual(w.snapshot().jobs.map((entry) => entry.id), ['bash-agent-owned'])
+  assert.ok(asked.includes('session-agent'))
+})
+
+test('agent and session callers merge without asking twice', () => {
+  const asked = []
+  const registry = {
+    list(caller) {
+      if (caller !== undefined) asked.push(caller)
+      return caller === 'session-1' ? [job('bash-owned')] : []
+    },
+  }
+  const w = new JobWatcher({
+    getRegistry: () => registry,
+    getSessions: () => ({ list: () => [{ id: 'session-1' }, { id: 'session-2' }] }),
+    getAgents: () => ({ list: () => [{ id: 'session-1' }, { id: 'session-3' }] }),
+    now: () => 0,
+    pollMs: 1000,
+    stallMs: 30000,
+    historySeconds: 10,
+  })
+  w.tick()
+
+  const calls = asked.filter((id) => id !== undefined)
+  assert.deepEqual([...new Set(calls)].sort(), ['session-1', 'session-2', 'session-3'])
+  assert.equal(calls.length, 3)
+})
