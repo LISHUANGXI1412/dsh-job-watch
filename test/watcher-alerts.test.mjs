@@ -36,6 +36,7 @@ function harness(options = {}) {
     pollMs: 1000,
     stallMs: 30000,
     historySeconds: 10,
+    onlyQuantifiable: false,
   })
   return {
     watcher,
@@ -165,6 +166,7 @@ test('auto-stop replays the session caller that revealed the job', () => {
     pollMs: 1000,
     stallMs: 30000,
     historySeconds: 10,
+    onlyQuantifiable: false,
   })
   watcher.tick()
   // Ten silent minutes, sampled the way the host samples them: one jump would

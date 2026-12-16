@@ -127,11 +127,13 @@ later.
 ### Where the thresholds live
 
 `~/.dsh/job-watch/settings.json`, written atomically (temporary file + rename)
-so a crash cannot leave a half-written file. A missing, unreadable or corrupt
-file falls back to the defaults. Out-of-range or malformed values are clamped to
-the range above, and the panel shows the normalized values back, so you always
-see what was actually stored. The same thresholds are shown at the top of the
-Jobs tab, and recent alerts appear there (highlighted) as they fire.
+so a crash cannot leave a half-written file. A missing file is the normal
+first-run state: the defaults apply and no error is shown; the first Save
+creates the file (and its directory). An unreadable or corrupt file falls back
+to the defaults and is reported in the panel. Out-of-range or malformed values
+are clamped to the range above, and the panel shows the normalized values back,
+so you always see what was actually stored. The same thresholds are shown at the
+top of the Jobs tab, and recent alerts appear there (highlighted) as they fire.
 
 ### How the AI is told
 
@@ -159,6 +161,7 @@ The bundle patch row `job-watch` accepts:
 | `stallMs` | `30000` | 3000–600000 | silence before the "no output" **badge** (the alert threshold is `stallAutoKillMs`) |
 | `historySeconds` | `120` | 30–600 | per-second samples retained per job |
 | `settingsPath` | `~/.dsh/job-watch/settings.json` | — | override for the alert-thresholds file |
+| `onlyQuantifiable` | `true` | boolean | list only jobs whose `progress` label parses into a fraction (`12/900`, `45%`, `3/8 pages`); jobs without one are hidden and counted |
 
 ```yaml
 - insert:
@@ -171,6 +174,7 @@ The bundle patch row `job-watch` accepts:
 
 ## Behaviour notes
 
+- Only jobs with a **quantifiable progress label** are tracked and shown by default. Plain shell loops, silent downloads and other jobs that cannot report a fraction used to fill the table with rows that were almost always "no output" and drowned the useful ones. They are now skipped before tracking (so they raise no alerts either); the header reports how many were hidden (`已隐藏 N 个` / `hidden: N`). Jobs already being watched keep their row if their label later becomes unparseable. Set `onlyQuantifiable: false` in the bundle patch to restore the old list-everything behaviour.
 - Job names are one-line tags: a multi-line command keeps its first line plus an
   ellipsis, long commands are cut to ~72 characters. Click the name to expand the
   full command (it is also in the tooltip); alerts quote the same short tag.

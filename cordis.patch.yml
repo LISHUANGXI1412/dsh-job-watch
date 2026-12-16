@@ -8,6 +8,9 @@
 #   stallMs        "no output" badge threshold in ms (3000..600000, default 30000)
 #   historySeconds how many per-second rate samples the sparkline keeps (30..600, default 120)
 #   settingsPath   optional override of the thresholds file (default ~/.dsh/job-watch/settings.json)
+#   onlyQuantifiable  default true: list only jobs whose progress label parses
+#                     into a fraction (12/900, 45%, 3/8 pages); jobs without a
+#                     quantifiable progress bar are hidden (count reported)
 - insert:
     - id: job-watch
       name: dsh-job-watch
@@ -15,3 +18,4 @@
         pollMs: 1000
         stallMs: 30000
         historySeconds: 120
+        onlyQuantifiable: true

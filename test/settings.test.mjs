@@ -35,6 +35,20 @@ test('a missing or corrupt settings file falls back to the defaults', () => {
   assert.ok(broken.lastError, 'the parse failure is reported, not swallowed silently')
 })
 
+test('a missing settings file is a normal first run, not a read error', () => {
+  const dir = tempDir()
+  const filePath = join(dir, 'nested', 'settings.json')
+  const store = new SettingsStore({ filePath })
+  assert.deepEqual(store.read(), { ...DEFAULT_SETTINGS })
+  assert.equal(store.lastError, null, 'ENOENT must not surface as an error banner')
+  // The first Save creates the directory and the file.
+  const result = store.write({ stallAutoKillMs: 900000 })
+  assert.equal(result.saved, true)
+  assert.equal(store.lastError, null)
+  assert.ok(existsSync(filePath))
+  assert.equal(JSON.parse(readFileSync(filePath, 'utf8')).stallAutoKillMs, 900000)
+})
+
 test('out-of-range and malformed values are clamped', () => {
   const settings = normalizeSettings({
     stallAutoKillMs: 1,

@@ -25,6 +25,7 @@ function watcher(registry, sessions) {
     pollMs: 1000,
     stallMs: 30000,
     historySeconds: 10,
+    onlyQuantifiable: false,
   })
 }
 
@@ -156,6 +157,7 @@ test('live agents are asked as callers even when the session store knows none', 
     pollMs: 1000,
     stallMs: 30000,
     historySeconds: 10,
+    onlyQuantifiable: false,
   })
   w.tick()
 
@@ -179,6 +181,7 @@ test('agent and session callers merge without asking twice', () => {
     pollMs: 1000,
     stallMs: 30000,
     historySeconds: 10,
+    onlyQuantifiable: false,
   })
   w.tick()
 

@@ -10,6 +10,9 @@ function harness(registry, options = {}) {
     pollMs: 1000,
     stallMs: 30000,
     historySeconds: 10,
+    // Existing tests track plain shell jobs; the quantifiable filter is tested
+    // in test/quantifiable.test.mjs (and can be opted in via `options`).
+    onlyQuantifiable: false,
     ...options,
   })
   return {

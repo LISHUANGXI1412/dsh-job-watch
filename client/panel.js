@@ -36,6 +36,9 @@ window.__ModuleLoader__.load({
       killFailed: 'Stop failed: ',
       empty: 'No background jobs right now.',
       emptyHint: 'Long commands started with run_in_background appear here while they run.',
+      emptyFiltered: 'No jobs with a quantifiable progress label right now.',
+      emptyFilteredHint: 'Only jobs whose progress label parses into a fraction (12/900, 45%, 3/8 pages) are listed; other background jobs are hidden.',
+      hidden: 'hidden (no quantifiable progress): ',
       unavailable: 'The jobs service is not available in this profile.',
       error: 'Error',
       jobServiceError: 'Job service call failed: ',
@@ -129,6 +132,9 @@ window.__ModuleLoader__.load({
       killFailed: '终止失败：',
       empty: '当前没有后台任务。',
       emptyHint: '用 run_in_background 启动的长命令，在运行期间会出现在这里。',
+      emptyFiltered: '当前没有能量化进度的任务。',
+      emptyFilteredHint: '只列出进度标签能解析出比例的后台任务（如 12/900、45%、3/8 pages）；其余后台任务已隐藏。',
+      hidden: '已隐藏（无法量化进度）：',
       unavailable: '当前 profile 没有可用的 jobs 服务。',
       error: '出错',
       jobServiceError: '任务服务调用失败：',
@@ -546,7 +552,7 @@ window.__ModuleLoader__.load({
             paused ? t('paused') : t('live'),
           ),
           h('button', { className: 'jw_btn', type: 'button', onClick: function () { load() } }, t('refresh')),
-          h('span', { className: 'jw_meta' }, data ? jobs.length + ' ' + t('jobs') + ' · ' + t('updated') + ' ' + new Date(updatedAt).toLocaleTimeString() : ''),
+          h('span', { className: 'jw_meta' }, data ? jobs.length + ' ' + t('jobs') + (data.hiddenCount > 0 ? ' · ' + t('hidden') + data.hiddenCount : '') + ' · ' + t('updated') + ' ' + new Date(updatedAt).toLocaleTimeString() : ''),
         ),
         error
           ? h(
@@ -563,7 +569,11 @@ window.__ModuleLoader__.load({
           ? h('div', { className: 'jw_svcerr', role: 'status' }, t('jobServiceError', 'Job service call failed: ') + String(data.lastError))
           : null,
         data && !data.available ? h('div', { className: 'jw_empty' }, t('unavailable'), data.reason ? h('small', null, data.reason) : null) : null,
-        data && data.available && jobs.length === 0 ? h('div', { className: 'jw_empty' }, t('empty'), h('small', null, t('emptyHint'))) : null,
+        data && data.available && jobs.length === 0
+          ? data.hiddenCount > 0
+            ? h('div', { className: 'jw_empty' }, t('emptyFiltered'), h('small', null, t('emptyFilteredHint')))
+            : h('div', { className: 'jw_empty' }, t('empty'), h('small', null, t('emptyHint')))
+          : null,
         data && jobs.length > 0
           ? h(
               'table',

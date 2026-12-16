@@ -67,6 +67,9 @@ function makeWatcher(options = {}) {
     now: () => now,
     pollMs: 1000,
     stallMs: 30000,
+    // These regression tests exercise tracking/alerting of plain shell jobs;
+    // the quantifiable-progress filter has its own test file.
+    onlyQuantifiable: false,
   })
   return {
     watcher,

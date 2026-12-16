@@ -18,6 +18,10 @@ export async function apply(ctx, config = {}) {
     pollMs: config.pollMs,
     stallMs: config.stallMs,
     historySeconds: config.historySeconds,
+    // default true: only list jobs whose progress label can be parsed into a
+    // fraction ("12/900", "45%", "3/8 pages"); jobs without one are counted as
+    // hidden instead of flooding the panel with "no output" rows.
+    onlyQuantifiable: config.onlyQuantifiable,
     // Optional override for the alert-thresholds file; the Host half falls back
     // to ~/.dsh/job-watch/settings.json.
     settingsPath: config.settingsPath,
